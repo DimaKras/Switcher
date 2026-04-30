@@ -12,6 +12,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ClipboardTextReplacer _replacer = new();
     private readonly GlobalHotkeyWindow _hotkeys = new();
     private readonly HotkeySettingsStore _settingsStore = new();
+    private readonly StartupManager _startupManager = new();
+    private readonly ConversionHistoryStore _historyStore = new();
     private readonly Icon _trayIcon;
     private readonly NotifyIcon _notifyIcon;
     private HotkeySettings _settings;
@@ -19,6 +21,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     public TrayApplicationContext()
     {
         _settings = _settingsStore.Load();
+        _settings.LaunchAtStartup = _startupManager.IsEnabled();
         _trayIcon = LoadAppIcon();
         _notifyIcon = new NotifyIcon
         {
@@ -46,7 +49,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add("Буфер: в русский", null, (_, _) => ConvertClipboard(ConversionDirection.EnglishToRussian));
         menu.Items.Add("Буфер: в английский", null, (_, _) => ConvertClipboard(ConversionDirection.RussianToEnglish));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Настройки горячих клавиш...", null, (_, _) => OpenHotkeySettings());
+        menu.Items.Add("История...", null, (_, _) => OpenHistory());
+        menu.Items.Add("Настройки...", null, (_, _) => OpenHotkeySettings());
         menu.Items.Add("Показать горячие клавиши", null, (_, _) => ShowBalloon("Горячие клавиши", _settings.ToHelpText()));
         menu.Items.Add("Выход", null, (_, _) => ExitThread());
 
@@ -113,6 +117,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         }
 
+        try
+        {
+            _startupManager.SetEnabled(form.Settings.LaunchAtStartup);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            TryRegisterHotkeys(previousSettings, out _);
+            MessageBox.Show($"Не удалось обновить автозапуск: {exception.Message}", "Switcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
         _settings = form.Settings.Clone();
 
         try
@@ -129,6 +144,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         ShowBalloon("Горячие клавиши обновлены", _settings.ToHelpText());
     }
 
+    private void OpenHistory()
+    {
+        using var form = new HistoryForm(_historyStore);
+        form.ShowDialog();
+    }
+
     private void RefreshTrayMenu()
     {
         var previousMenu = _notifyIcon.ContextMenuStrip;
@@ -139,13 +160,32 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private async void ConvertSelectionAsync(ConversionDirection direction)
     {
         var result = await _replacer.ConvertSelectionAsync(direction);
+        RecordHistory(direction, result);
         NotifyResult(result);
     }
 
     private void ConvertClipboard(ConversionDirection direction)
     {
         var result = _replacer.ConvertClipboard(direction);
+        RecordHistory(direction, result);
         NotifyResult(result);
+    }
+
+    private void RecordHistory(ConversionDirection direction, ReplacementResult result)
+    {
+        if (!_settings.SaveHistory || result.Status != ReplacementStatus.Success || result.OriginalText is null || result.ConvertedText is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _historyStore.Add(direction, result.OriginalText, result.ConvertedText, _settings.HistoryLimit);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ShowBalloon("История не сохранена", exception.Message);
+        }
     }
 
     private void NotifyResult(ReplacementResult result)

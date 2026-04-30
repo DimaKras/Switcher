@@ -9,7 +9,11 @@ Switcher - маленькое Windows-приложение в трее, кото
 - `Ctrl+Alt+E`: принудительно перевести выделенный текст из русских букв в английские клавиши.
 
 В меню трея также есть команды для конвертации только буфера обмена.
-Горячие клавиши и сообщения после перекодировки можно изменить через `Настройки горячих клавиш...` в меню трея. Настройки сохраняются в `%AppData%\Switcher\settings.json`.
+Горячие клавиши, автозапуск, историю и сообщения после перекодировки можно изменить через `Настройки...` в меню трея. Настройки сохраняются в `%AppData%\Switcher\settings.json`.
+
+## История
+
+Пункт `История...` в меню трея открывает последние перекодировки. Из окна истории можно скопировать исходный текст, результат или очистить историю. История хранится локально в `%AppData%\Switcher\history.json`.
 
 ## Запуск
 
@@ -27,6 +31,32 @@ src\Switcher.App\bin\Debug\net7.0-windows\Switcher.App.exe
 
 ```powershell
 dotnet run --project tests\Switcher.Tests\Switcher.Tests.csproj
+```
+
+## Установка
+
+Собрать portable-пакет:
+
+```powershell
+.\scripts\publish.ps1
+```
+
+Установить в `%LocalAppData%\Programs\Switcher` и создать ярлык в Start Menu:
+
+```powershell
+.\scripts\install.ps1
+```
+
+Установить и сразу включить автозапуск:
+
+```powershell
+.\scripts\install.ps1 -EnableAutostart
+```
+
+Удалить установленную копию:
+
+```powershell
+.\scripts\uninstall.ps1
 ```
 
 ## Как это работает

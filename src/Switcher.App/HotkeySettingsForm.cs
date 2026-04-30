@@ -2,10 +2,13 @@ namespace Switcher.App;
 
 internal sealed class HotkeySettingsForm : Form
 {
+    private readonly CheckBox _showConversionMessages;
+    private readonly CheckBox _launchAtStartup;
+    private readonly CheckBox _saveHistory;
+    private readonly NumericUpDown _historyLimit;
     private readonly HotkeyRow _autoRow;
     private readonly HotkeyRow _toRussianRow;
     private readonly HotkeyRow _toEnglishRow;
-    private readonly CheckBox _showConversionMessages;
 
     public HotkeySettings Settings { get; private set; }
 
@@ -13,7 +16,7 @@ internal sealed class HotkeySettingsForm : Form
     {
         Settings = settings.Clone();
 
-        Text = "Настройки горячих клавиш";
+        Text = "Настройки Switcher";
         Font = SystemFonts.MessageBoxFont;
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -21,64 +24,141 @@ internal sealed class HotkeySettingsForm : Form
         MinimizeBox = false;
         ShowInTaskbar = false;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(680, 350);
+        ClientSize = new Size(720, 430);
+
+        _showConversionMessages = CreateCheckBox("Показывать сообщения после перекодировки", Settings.ShowConversionMessages);
+        _launchAtStartup = CreateCheckBox("Запускать Switcher вместе с Windows", Settings.LaunchAtStartup);
+        _saveHistory = CreateCheckBox("Сохранять историю перекодировок", Settings.SaveHistory);
+        _historyLimit = new NumericUpDown
+        {
+            Minimum = 1,
+            Maximum = 200,
+            Value = Math.Clamp(Settings.HistoryLimit, 1, 200),
+            Width = 84
+        };
+
+        _autoRow = new HotkeyRow("Авто", Settings.Auto);
+        _toRussianRow = new HotkeyRow("В русский", Settings.ToRussian);
+        _toEnglishRow = new HotkeyRow("В английский", Settings.ToEnglish);
 
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             Padding = new Padding(14),
             ColumnCount = 1,
-            RowCount = 5
+            RowCount = 2
         };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 148));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
 
-        var header = new Label
+        layout.Controls.Add(BuildTabs(), 0, 0);
+        layout.Controls.Add(BuildButtons(), 0, 1);
+        Controls.Add(layout);
+    }
+
+    private TabControl BuildTabs()
+    {
+        var tabs = new TabControl
         {
-            Text = "Выберите комбинации для действий с выделенным текстом.",
-            AutoSize = true,
             Dock = DockStyle.Fill
         };
-        layout.Controls.Add(header, 0, 0);
 
-        var grid = BuildGrid();
-        layout.Controls.Add(grid, 0, 1);
+        tabs.TabPages.Add(BuildGeneralTab());
+        tabs.TabPages.Add(BuildHotkeysTab());
 
-        _showConversionMessages = new CheckBox
+        return tabs;
+    }
+
+    private TabPage BuildGeneralTab()
+    {
+        var tab = new TabPage("Общие");
+        var layout = new TableLayoutPanel
         {
-            Text = "Показывать сообщения о перекодировке",
-            Checked = Settings.ShowConversionMessages,
             Dock = DockStyle.Fill,
-            AutoSize = true
+            Padding = new Padding(18),
+            ColumnCount = 1,
+            RowCount = 6
         };
-        layout.Controls.Add(_showConversionMessages, 0, 2);
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var hint = new Label
+        layout.Controls.Add(_showConversionMessages, 0, 0);
+        layout.Controls.Add(_launchAtStartup, 0, 1);
+        layout.Controls.Add(_saveHistory, 0, 2);
+        layout.Controls.Add(BuildHistoryLimitRow(), 0, 3);
+        layout.Controls.Add(new Label
+        {
+            Text = "История хранится локально в профиле пользователя.",
+            Dock = DockStyle.Fill,
+            ForeColor = SystemColors.GrayText,
+            TextAlign = ContentAlignment.MiddleLeft
+        }, 0, 4);
+
+        tab.Controls.Add(layout);
+        return tab;
+    }
+
+    private Control BuildHistoryLimitRow()
+    {
+        var row = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Padding = new Padding(0, 6, 0, 0)
+        };
+
+        row.Controls.Add(new Label
+        {
+            Text = "Максимум записей в истории:",
+            AutoSize = true,
+            Margin = new Padding(0, 6, 10, 0)
+        });
+        row.Controls.Add(_historyLimit);
+
+        return row;
+    }
+
+    private TabPage BuildHotkeysTab()
+    {
+        var tab = new TabPage("Горячие клавиши");
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(18),
+            ColumnCount = 1,
+            RowCount = 3
+        };
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        layout.Controls.Add(new Label
+        {
+            Text = "Комбинации применяются сразу после сохранения.",
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
+        }, 0, 0);
+
+        var grid = BuildHotkeysGrid();
+        layout.Controls.Add(grid, 0, 1);
+        layout.Controls.Add(new Label
         {
             Text = "Совет: используйте хотя бы один модификатор. Комбинации с Win могут быть заняты Windows.",
             Dock = DockStyle.Fill,
-            ForeColor = SystemColors.GrayText
-        };
-        layout.Controls.Add(hint, 0, 3);
+            ForeColor = SystemColors.GrayText,
+            TextAlign = ContentAlignment.TopLeft
+        }, 0, 2);
 
-        var buttons = BuildButtons();
-        layout.Controls.Add(buttons, 0, 4);
-
-        Controls.Add(layout);
-
-        _autoRow = new HotkeyRow("Авто", Settings.Auto);
-        _toRussianRow = new HotkeyRow("В русский", Settings.ToRussian);
-        _toEnglishRow = new HotkeyRow("В английский", Settings.ToEnglish);
-
-        AddRow(grid, 1, _autoRow);
-        AddRow(grid, 2, _toRussianRow);
-        AddRow(grid, 3, _toEnglishRow);
+        tab.Controls.Add(layout);
+        return tab;
     }
 
-    private static TableLayoutPanel BuildGrid()
+    private TableLayoutPanel BuildHotkeysGrid()
     {
         var grid = new TableLayoutPanel
         {
@@ -87,17 +167,17 @@ internal sealed class HotkeySettingsForm : Form
             RowCount = 4
         };
 
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 128));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 70));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 70));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 70));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 70));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 76));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 76));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 76));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 76));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
         grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
-        grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-        grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-        grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
 
         AddHeader(grid, "Действие", 0);
         AddHeader(grid, "Ctrl", 1);
@@ -105,6 +185,10 @@ internal sealed class HotkeySettingsForm : Form
         AddHeader(grid, "Shift", 3);
         AddHeader(grid, "Win", 4);
         AddHeader(grid, "Клавиша", 5);
+
+        AddRow(grid, 1, _autoRow);
+        AddRow(grid, 2, _toRussianRow);
+        AddRow(grid, 3, _toEnglishRow);
 
         return grid;
     }
@@ -119,32 +203,13 @@ internal sealed class HotkeySettingsForm : Form
             WrapContents = false
         };
 
-        var saveButton = new Button
-        {
-            Text = "Сохранить",
-            DialogResult = DialogResult.None,
-            Size = new Size(112, 34),
-            MinimumSize = new Size(112, 34),
-            UseVisualStyleBackColor = true
-        };
+        var saveButton = CreateButton("Сохранить");
         saveButton.Click += (_, _) => SaveSettings();
 
-        var cancelButton = new Button
-        {
-            Text = "Отмена",
-            DialogResult = DialogResult.Cancel,
-            Size = new Size(112, 34),
-            MinimumSize = new Size(112, 34),
-            UseVisualStyleBackColor = true
-        };
+        var cancelButton = CreateButton("Отмена");
+        cancelButton.DialogResult = DialogResult.Cancel;
 
-        var resetButton = new Button
-        {
-            Text = "Сбросить",
-            Size = new Size(112, 34),
-            MinimumSize = new Size(112, 34),
-            UseVisualStyleBackColor = true
-        };
+        var resetButton = CreateButton("Сбросить");
         resetButton.Click += (_, _) => ApplySettings(HotkeySettings.CreateDefault());
 
         buttons.Controls.Add(saveButton);
@@ -155,6 +220,28 @@ internal sealed class HotkeySettingsForm : Form
         CancelButton = cancelButton;
 
         return buttons;
+    }
+
+    private static Button CreateButton(string text)
+    {
+        return new Button
+        {
+            Text = text,
+            Size = new Size(112, 34),
+            MinimumSize = new Size(112, 34),
+            UseVisualStyleBackColor = true
+        };
+    }
+
+    private static CheckBox CreateCheckBox(string text, bool isChecked)
+    {
+        return new CheckBox
+        {
+            Text = text,
+            Checked = isChecked,
+            Dock = DockStyle.Fill,
+            AutoSize = true
+        };
     }
 
     private static void AddHeader(TableLayoutPanel grid, string text, int column)
@@ -179,10 +266,13 @@ internal sealed class HotkeySettingsForm : Form
 
     private void ApplySettings(HotkeySettings settings)
     {
+        _showConversionMessages.Checked = settings.ShowConversionMessages;
+        _launchAtStartup.Checked = settings.LaunchAtStartup;
+        _saveHistory.Checked = settings.SaveHistory;
+        _historyLimit.Value = Math.Clamp(settings.HistoryLimit, 1, 200);
         _autoRow.SetBinding(settings.Auto);
         _toRussianRow.SetBinding(settings.ToRussian);
         _toEnglishRow.SetBinding(settings.ToEnglish);
-        _showConversionMessages.Checked = settings.ShowConversionMessages;
     }
 
     private void SaveSettings()
@@ -192,7 +282,10 @@ internal sealed class HotkeySettingsForm : Form
             Auto = _autoRow.GetBinding(),
             ToRussian = _toRussianRow.GetBinding(),
             ToEnglish = _toEnglishRow.GetBinding(),
-            ShowConversionMessages = _showConversionMessages.Checked
+            ShowConversionMessages = _showConversionMessages.Checked,
+            LaunchAtStartup = _launchAtStartup.Checked,
+            SaveHistory = _saveHistory.Checked,
+            HistoryLimit = (int)_historyLimit.Value
         };
 
         if (!nextSettings.TryValidate(out var message))
@@ -224,10 +317,10 @@ internal sealed class HotkeySettingsForm : Form
                 TextAlign = ContentAlignment.MiddleLeft
             };
 
-            Ctrl = CreateCheckBox();
-            Alt = CreateCheckBox();
-            Shift = CreateCheckBox();
-            Win = CreateCheckBox();
+            Ctrl = CreateModifierCheckBox();
+            Alt = CreateModifierCheckBox();
+            Shift = CreateModifierCheckBox();
+            Win = CreateModifierCheckBox();
 
             Key = new ComboBox
             {
@@ -286,7 +379,7 @@ internal sealed class HotkeySettingsForm : Form
             Key.SelectedIndex = 0;
         }
 
-        private static CheckBox CreateCheckBox()
+        private static CheckBox CreateModifierCheckBox()
         {
             return new CheckBox
             {

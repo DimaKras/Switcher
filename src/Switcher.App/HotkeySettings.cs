@@ -6,6 +6,9 @@ internal sealed class HotkeySettings
     public HotkeyBinding ToRussian { get; set; } = new(Keys.R, HotkeyModifiers.Control | HotkeyModifiers.Alt);
     public HotkeyBinding ToEnglish { get; set; } = new(Keys.E, HotkeyModifiers.Control | HotkeyModifiers.Alt);
     public bool ShowConversionMessages { get; set; } = true;
+    public bool LaunchAtStartup { get; set; }
+    public bool SaveHistory { get; set; } = true;
+    public int HistoryLimit { get; set; } = 30;
 
     public static HotkeySettings CreateDefault()
     {
@@ -19,7 +22,10 @@ internal sealed class HotkeySettings
             Auto = Auto.Clone(),
             ToRussian = ToRussian.Clone(),
             ToEnglish = ToEnglish.Clone(),
-            ShowConversionMessages = ShowConversionMessages
+            ShowConversionMessages = ShowConversionMessages,
+            LaunchAtStartup = LaunchAtStartup,
+            SaveHistory = SaveHistory,
+            HistoryLimit = HistoryLimit
         };
     }
 
@@ -48,6 +54,12 @@ internal sealed class HotkeySettings
         if (duplicates is not null)
         {
             message = $"Комбинация {duplicates.First().Binding.ToDisplayText()} назначена на несколько действий.";
+            return false;
+        }
+
+        if (HistoryLimit is < 1 or > 200)
+        {
+            message = "Размер истории должен быть от 1 до 200 записей.";
             return false;
         }
 
