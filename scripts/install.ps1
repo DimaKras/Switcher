@@ -2,14 +2,16 @@ param(
     [string]$SourceDirectory = "",
     [string]$InstallDirectory = "",
     [switch]$EnableAutostart,
-    [switch]$StartAfterInstall
+    [switch]$StartAfterInstall,
+    [switch]$UseExistingBuild
 )
 
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+$usingDefaultSourceDirectory = [string]::IsNullOrWhiteSpace($SourceDirectory)
 
-if ([string]::IsNullOrWhiteSpace($SourceDirectory)) {
+if ($usingDefaultSourceDirectory) {
     $SourceDirectory = Join-Path $repoRoot "dist\Switcher"
 }
 
@@ -17,11 +19,15 @@ if ([string]::IsNullOrWhiteSpace($InstallDirectory)) {
     $InstallDirectory = Join-Path $env:LOCALAPPDATA "Programs\Switcher"
 }
 
-if (-not (Test-Path (Join-Path $SourceDirectory "Switcher.App.exe"))) {
+if ($usingDefaultSourceDirectory -and -not $UseExistingBuild) {
+    & (Join-Path $PSScriptRoot "publish.ps1") -OutputDirectory $SourceDirectory
+}
+elseif (-not (Test-Path (Join-Path $SourceDirectory "Switcher.App.exe"))) {
     & (Join-Path $PSScriptRoot "publish.ps1") -OutputDirectory $SourceDirectory
 }
 
-New-Item -ItemType Directory -Force $InstallDirectory | Out-Null
+Remove-Item -LiteralPath $InstallDirectory -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $InstallDirectory | Out-Null
 Copy-Item -Path (Join-Path $SourceDirectory "*") -Destination $InstallDirectory -Recurse -Force
 
 $exePath = Join-Path $InstallDirectory "Switcher.App.exe"

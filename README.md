@@ -41,10 +41,18 @@ dotnet run --project tests\Switcher.Tests\Switcher.Tests.csproj
 .\scripts\publish.ps1
 ```
 
+Скрипт очищает `dist\Switcher`, публикует свежий exe и создает `dist\Switcher.zip`.
+
 Установить в `%LocalAppData%\Programs\Switcher` и создать ярлык в Start Menu:
 
 ```powershell
 .\scripts\install.ps1
+```
+
+По умолчанию установка пересобирает свежий portable-пакет. Чтобы поставить уже существующий билд из `dist\Switcher`, используйте:
+
+```powershell
+.\scripts\install.ps1 -UseExistingBuild
 ```
 
 Установить и сразу включить автозапуск:

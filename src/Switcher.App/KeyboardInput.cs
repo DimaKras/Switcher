@@ -49,6 +49,25 @@ internal static class KeyboardInput
         ReleasePressedModifiers();
         Thread.Sleep(25);
 
+        SendShortcutInputs(key);
+    }
+
+    public static async Task SendShortcutAsync(IntPtr targetWindow, Keys key)
+    {
+        if (targetWindow != IntPtr.Zero)
+        {
+            NativeMethods.SetForegroundWindow(targetWindow);
+            await Task.Delay(70);
+        }
+
+        ReleasePressedModifiers();
+        await Task.Delay(25);
+
+        SendShortcutInputs(key);
+    }
+
+    private static void SendShortcutInputs(Keys key)
+    {
         var inputs = new[]
         {
             CreateKeyInput((ushort)Keys.ControlKey, keyUp: false),

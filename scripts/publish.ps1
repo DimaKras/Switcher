@@ -2,7 +2,9 @@ param(
     [string]$Configuration = "Release",
     [string]$Runtime = "win-x64",
     [string]$OutputDirectory = "",
-    [switch]$SelfContained
+    [switch]$SelfContained,
+    [switch]$NoClean,
+    [switch]$NoZip
 )
 
 $ErrorActionPreference = "Stop"
@@ -12,6 +14,14 @@ $projectPath = Join-Path $repoRoot "src\Switcher.App\Switcher.App.csproj"
 
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     $OutputDirectory = Join-Path $repoRoot "dist\Switcher"
+}
+
+$OutputDirectory = [System.IO.Path]::GetFullPath($OutputDirectory)
+$zipPath = Join-Path (Split-Path $OutputDirectory -Parent) "Switcher.zip"
+
+if (-not $NoClean) {
+    Remove-Item -LiteralPath $OutputDirectory -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $zipPath -Force -ErrorAction SilentlyContinue
 }
 
 $publishArgs = @(
@@ -26,5 +36,13 @@ $publishArgs = @(
 )
 
 dotnet @publishArgs
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+
+if (-not $NoZip) {
+    Compress-Archive -Path (Join-Path $OutputDirectory "*") -DestinationPath $zipPath -Force
+    Write-Host "Switcher package: $zipPath"
+}
 
 Write-Host "Switcher published to: $OutputDirectory"

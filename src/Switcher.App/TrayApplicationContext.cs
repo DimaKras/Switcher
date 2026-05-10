@@ -17,6 +17,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly Icon _trayIcon;
     private readonly NotifyIcon _notifyIcon;
     private HotkeySettings _settings;
+    private NotificationPopupForm? _notificationPopup;
 
     public TrayApplicationContext()
     {
@@ -32,7 +33,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         };
 
         ApplyStartupHotkeys();
-        ShowBalloon("Switcher запущен", _settings.ToHelpText());
+        ShowNotification("Switcher запущен", _settings.ToHelpText());
     }
 
     private static Icon LoadAppIcon()
@@ -51,7 +52,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("История...", null, (_, _) => OpenHistory());
         menu.Items.Add("Настройки...", null, (_, _) => OpenHotkeySettings());
-        menu.Items.Add("Показать горячие клавиши", null, (_, _) => ShowBalloon("Горячие клавиши", _settings.ToHelpText()));
+        menu.Items.Add("Показать горячие клавиши", null, (_, _) => ShowNotification("Горячие клавиши", _settings.ToHelpText()));
         menu.Items.Add("Выход", null, (_, _) => ExitThread());
 
         return menu;
@@ -68,11 +69,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (TryRegisterHotkeys(defaultSettings, out _))
         {
             _settings = defaultSettings;
-            ShowBalloon("Сохраненные горячие клавиши не применены", error);
+            ShowNotification("Сохраненные горячие клавиши не применены", error);
             return;
         }
 
-        ShowBalloon("Горячие клавиши не зарегистрированы", error);
+        ShowNotification("Горячие клавиши не зарегистрированы", error);
     }
 
     private bool TryRegisterHotkeys(HotkeySettings settings, out string error)
@@ -136,12 +137,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            ShowBalloon("Настройки применены, но не сохранены", exception.Message);
+            ShowNotification("Настройки применены, но не сохранены", exception.Message);
             return;
         }
 
         RefreshTrayMenu();
-        ShowBalloon("Горячие клавиши обновлены", _settings.ToHelpText());
+        ShowNotification("Горячие клавиши обновлены", _settings.ToHelpText());
     }
 
     private void OpenHistory()
@@ -184,7 +185,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            ShowBalloon("История не сохранена", exception.Message);
+            ShowNotification("История не сохранена", exception.Message);
         }
     }
 
@@ -197,18 +198,31 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         if (result.Status == ReplacementStatus.Success)
         {
-            ShowBalloon("Switcher", "Текст перекодирован.");
+            ShowNotification("Switcher", "Текст перекодирован.");
             return;
         }
 
-        ShowBalloon("Switcher", result.Message);
+        ShowNotification("Switcher", result.Message);
     }
 
-    private void ShowBalloon(string title, string text)
+    private void ShowNotification(string title, string text)
     {
-        _notifyIcon.BalloonTipTitle = title;
-        _notifyIcon.BalloonTipText = text;
-        _notifyIcon.ShowBalloonTip(2500);
+        var previousPopup = _notificationPopup;
+        previousPopup?.Close();
+        previousPopup?.Dispose();
+
+        var popup = new NotificationPopupForm(_trayIcon, title, text, durationMilliseconds: 2500);
+        _notificationPopup = popup;
+        popup.FormClosed += (_, _) =>
+        {
+            if (ReferenceEquals(_notificationPopup, popup))
+            {
+                _notificationPopup = null;
+            }
+
+            popup.Dispose();
+        };
+        popup.Show();
     }
 
     protected override void Dispose(bool disposing)
@@ -216,9 +230,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (disposing)
         {
             _notifyIcon.Visible = false;
+            _notificationPopup?.Close();
+            _notificationPopup?.Dispose();
             _notifyIcon.Dispose();
             _trayIcon.Dispose();
             _hotkeys.Dispose();
+            _replacer.Dispose();
         }
 
         base.Dispose(disposing);
